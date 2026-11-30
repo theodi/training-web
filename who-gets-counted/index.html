@@ -1,0 +1,1620 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who gets counted? A survey design exercise</title>
+<style>
+/* ==========================================================================
+   Design tokens: change these to apply branding.
+   ========================================================================== */
+:root {
+  --bg: #F4F6F9;
+  --surface: #FFFFFF;
+  --ink: #18202A;
+  --muted: #566170;
+  --line: #D3D9E1;
+  --accent: #1F5FBF;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #E7EEF9;
+  --danger: #A8261E;
+  --danger-soft: #FBEAE8;
+  --ok: #1B6E46;
+  --ok-soft: #E3F2EA;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius: 10px;
+  --radius-small: 6px;
+  --measure: 46rem;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11151B;
+    --surface: #1A2029;
+    --ink: #E6EBF1;
+    --muted: #9BA7B6;
+    --line: #2F3845;
+    --accent: #84AAF0;
+    --accent-ink: #0E1420;
+    --accent-soft: #1F2C42;
+    --danger: #F08A82;
+    --danger-soft: #3B201F;
+    --ok: #7CCBA2;
+    --ok-soft: #193328;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11151B; --surface: #1A2029; --ink: #E6EBF1; --muted: #9BA7B6; --line: #2F3845;
+  --accent: #84AAF0; --accent-ink: #0E1420; --accent-soft: #1F2C42;
+  --danger: #F08A82; --danger-soft: #3B201F; --ok: #7CCBA2; --ok-soft: #193328;
+  color-scheme: dark;
+}
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+h1, h2, h3 { line-height: 1.2; margin: 0 0 0.6em; }
+h1 { font-size: 1.9rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.3rem; font-weight: 650; margin-top: 1.6em; }
+h3 { font-size: 1.08rem; font-weight: 650; }
+p { margin: 0 0 1em; }
+a { color: var(--accent); }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ==========================================================================
+   Header, step navigation and budget meters
+   ========================================================================== */
+.top {
+  position: sticky; top: 0; z-index: 10;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.top-inner { max-width: 64rem; margin: 0 auto; padding: 0.6rem 1rem 0; }
+.top-row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.brand { font-weight: 700; margin-right: auto; }
+.brand small { font-weight: 400; color: var(--muted); margin-left: 0.5rem; }
+.stepnav { overflow-x: auto; margin: 0.5rem -1rem 0; padding: 0 1rem; }
+.stepnav ol { list-style: none; display: flex; gap: 0.25rem; margin: 0; padding: 0 0 0.5rem; }
+.stepnav button {
+  border: 0; background: none; padding: 0.35rem 0.6rem; border-radius: var(--radius-small);
+  color: var(--muted); font-size: 0.88rem; white-space: nowrap; cursor: pointer;
+}
+.stepnav button:hover { background: var(--accent-soft); color: var(--ink); }
+.stepnav button[aria-current="step"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.stepnav button.done::after { content: " ✓"; }
+
+.budgets { border-top: 1px solid var(--line); background: var(--surface); }
+.budgets-inner { max-width: 64rem; margin: 0 auto; padding: 0.55rem 1rem; display: flex; gap: 1.5rem 2.5rem; flex-wrap: wrap; }
+.meter { display: flex; align-items: center; gap: 0.6rem; }
+.meter-label { font-weight: 600; font-size: 0.92rem; }
+.pips { display: flex; gap: 3px; }
+.pip {
+  width: 1.05rem; height: 1.05rem; border-radius: 50%;
+  border: 2px solid var(--accent); background: transparent;
+}
+.pip.on { background: var(--accent); }
+.meter-count { font-size: 0.9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ==========================================================================
+   Main content
+   ========================================================================== */
+main { max-width: var(--measure); margin: 0 auto; padding: 2rem 1rem 3rem; }
+main > h1:focus { outline: none; }
+.lede { font-size: 1.15rem; color: var(--muted); }
+.panel {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 1.1rem 1.25rem; margin: 0 0 1.25rem;
+}
+.callout { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 0.9rem 1.1rem; border-radius: var(--radius-small); margin: 0 0 1.25rem; }
+.callout.warn { border-left-color: var(--danger); background: var(--danger-soft); }
+.callout.good { border-left-color: var(--ok); background: var(--ok-soft); }
+.callout p:last-child, .panel p:last-child { margin-bottom: 0; }
+
+fieldset { border: 0; padding: 0; margin: 0 0 1.75rem; min-width: 0; }
+legend { font-weight: 650; font-size: 1.12rem; margin-bottom: 0.25rem; padding: 0; }
+.hint { color: var(--muted); font-size: 0.95rem; margin: 0 0 0.7rem; }
+
+.option {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 0.25rem 0.75rem; align-items: start;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-small);
+  padding: 0.7rem 0.9rem; margin-bottom: 0.5rem; cursor: pointer;
+}
+.option:hover { border-color: var(--accent); }
+.option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.option.is-disabled { cursor: not-allowed; opacity: 0.6; }
+.option.is-disabled:hover { border-color: var(--line); }
+.option input { margin: 0.3rem 0 0; width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
+.option-text { min-width: 0; }
+.option-sub { display: block; color: var(--muted); font-size: 0.92rem; margin-top: 0.15rem; }
+.option-sub strong { color: var(--ink); font-weight: 600; }
+.cost { font-size: 0.85rem; font-weight: 600; white-space: nowrap; padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid var(--line); }
+.limit { grid-column: 2 / 4; font-size: 0.85rem; color: var(--danger); }
+.qnum { font-weight: 700; margin-right: 0.35rem; }
+.followup { margin-left: 1.75rem; }
+
+label.field { display: block; font-weight: 600; margin: 0 0 0.3rem; }
+input[type="text"], input[type="number"], select, textarea {
+  width: 100%; padding: 0.55rem 0.7rem; border: 1px solid var(--line);
+  border-radius: var(--radius-small); background: var(--surface);
+}
+textarea { min-height: 4.5rem; resize: vertical; }
+input:disabled, textarea:disabled, select:disabled { opacity: 0.75; }
+.field-row { margin-bottom: 1.1rem; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+@media (max-width: 34rem) { .two-col { grid-template-columns: 1fr; } }
+
+ul.plain { padding-left: 1.2rem; margin: 0.3rem 0 0.8rem; }
+
+/* Survey preview */
+.survey {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 1.5rem; margin-bottom: 1.5rem;
+}
+.survey h2 { margin-top: 0; }
+.survey-meta { font-size: 0.95rem; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 0.9rem; margin-bottom: 1.2rem; }
+.survey-meta p { margin: 0 0 0.3rem; }
+.pq { margin-bottom: 1.2rem; }
+.pq-text { font-weight: 600; margin-bottom: 0.35rem; }
+.pq-opts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; }
+.pq-opts span::before { content: ""; display: inline-block; width: 0.85rem; height: 0.85rem; border: 2px solid var(--muted); border-radius: 50%; margin-right: 0.4rem; vertical-align: -0.1rem; }
+.pq-box { border: 1px dashed var(--line); border-radius: var(--radius-small); height: 2.6rem; }
+.survey-section { border-top: 1px solid var(--line); padding-top: 1rem; margin-top: 1.4rem; }
+
+/* Persona cards */
+.persona { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem 1.25rem; margin-bottom: 1.5rem; }
+.persona h2 { margin-top: 0; }
+.persona-bio { color: var(--muted); }
+.test-step { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem 1rem; align-items: center; padding: 0.7rem 0; border-top: 1px solid var(--line); }
+.test-step.is-off { opacity: 0.45; }
+.test-step .step-name { font-weight: 650; }
+.test-step .step-q { display: block; color: var(--muted); font-size: 0.95rem; }
+.yesno { display: flex; gap: 0.4rem; }
+.yesno label { display: flex; align-items: center; gap: 0.3rem; border: 1px solid var(--line); border-radius: var(--radius-small); padding: 0.3rem 0.65rem; cursor: pointer; }
+.yesno label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.yesno input { accent-color: var(--accent); }
+.status { margin: 0.8rem 0 1rem; padding: 0.6rem 0.9rem; border-radius: var(--radius-small); font-weight: 600; }
+.status.out { background: var(--danger-soft); color: var(--danger); }
+.status.in { background: var(--ok-soft); color: var(--ok); }
+.status.pending { background: var(--bg); color: var(--muted); font-weight: 400; }
+
+/* Question review */
+.review-item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-small); padding: 0.9rem 1rem; margin-bottom: 0.6rem; }
+.review-head { display: flex; justify-content: space-between; gap: 1rem; align-items: start; }
+.review-q { font-weight: 600; }
+.review-q .answers { display: block; font-weight: 400; color: var(--muted); font-size: 0.93rem; }
+.tag { font-size: 0.8rem; font-weight: 600; white-space: nowrap; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.tag.off { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+.rating { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.6rem 0 0; }
+.rating label { display: flex; align-items: center; gap: 0.35rem; border: 1px solid var(--line); border-radius: var(--radius-small); padding: 0.3rem 0.7rem; cursor: pointer; }
+.rating label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.rating input { accent-color: var(--accent); }
+.change-box { margin-top: 0.6rem; }
+
+/* Tutor mode */
+.tutor-bar { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; border: 1px dashed var(--line); border-radius: var(--radius-small); padding: 0.6rem 0.8rem; margin: 0 0 1.25rem; }
+.tutor-bar .tutor-label { font-weight: 600; margin-right: auto; }
+.tutor-answer { margin-top: 0.7rem; padding-top: 0.6rem; border-top: 1px dashed var(--line); }
+.tutor-answer-head { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.verdict { font-size: 0.85rem; font-weight: 700; padding: 0.15rem 0.6rem; border-radius: 999px; }
+.verdict.good { background: var(--ok-soft); color: var(--ok); }
+.verdict.change { background: var(--danger-soft); color: var(--danger); }
+.why { margin: 0.5rem 0 0; color: var(--ink); }
+.confirm-box input[type="password"] { margin-top: 0.3rem; }
+.confirm-error { color: var(--danger); font-size: 0.93rem; margin: 0.5rem 0 0; }
+.review-group-title { margin-top: 1.8rem; }
+
+/* Invitation routes, nested under each chosen technique */
+.invite-choice { margin-bottom: 0.5rem; }
+.invite-choice > .option { margin-bottom: 0; }
+.subroutes { margin: 0 0 0.4rem 1.6rem; padding: 0.7rem 0 0.2rem 0.9rem; border-left: 3px solid var(--accent); }
+.subroutes-title { font-weight: 650; font-size: 0.95rem; margin: 0 0 0.15rem; }
+.subroutes .option { margin-bottom: 0.4rem; padding: 0.5rem 0.75rem; }
+@media (max-width: 34rem) { .subroutes { margin-left: 0.6rem; } }
+
+/* Access needs panel */
+.access-summary { font-weight: 600; margin: 0 0 0.8rem; }
+.need { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-small); padding: 0.85rem 1rem; margin-bottom: 0.7rem; }
+.need-head { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; flex-wrap: wrap; margin-bottom: 0.4rem; }
+.need-name { font-weight: 650; }
+.need-status { font-size: 0.85rem; font-weight: 600; padding: 0.1rem 0.55rem; border-radius: 999px; }
+.need-status.met { background: var(--ok-soft); color: var(--ok); }
+.need-status.unmet { background: var(--danger-soft); color: var(--danger); }
+.need-row { display: grid; grid-template-columns: 10rem 1fr; gap: 0.5rem; align-items: center; padding: 0.3rem 0; border-top: 1px solid var(--line); font-size: 0.95rem; }
+.need-row:first-of-type { border-top: 0; }
+.need-format { font-weight: 600; }
+.need-row .option { margin: 0; padding: 0.45rem 0.7rem; }
+.need-fixed { color: var(--muted); }
+.need-fixed.cant { color: var(--danger); }
+@media (max-width: 34rem) { .need-row { grid-template-columns: 1fr; } }
+
+/* Summary */
+table.summary { width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; font-size: 0.97rem; }
+.table-wrap { overflow-x: auto; }
+table.summary th, table.summary td { text-align: left; vertical-align: top; padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--line); }
+table.summary th { font-weight: 650; color: var(--muted); font-size: 0.88rem; }
+.muted { color: var(--muted); }
+
+/* Buttons and footer navigation */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+  border-radius: var(--radius-small); padding: 0.6rem 1.1rem; font-weight: 600; cursor: pointer;
+  border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink);
+}
+.btn:hover { filter: brightness(1.08); }
+.btn.secondary { background: transparent; color: var(--accent); }
+.btn.small { padding: 0.3rem 0.7rem; font-size: 0.88rem; }
+.btn.link { border: 0; background: none; color: var(--accent); padding: 0; text-decoration: underline; font-weight: 400; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-row { display: flex; gap: 0.6rem; flex-wrap: wrap; margin: 1rem 0; }
+.pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.pager .spacer { flex: 1; }
+.site-foot { max-width: var(--measure); margin: 0 auto; padding: 0 1rem 2.5rem; color: var(--muted); font-size: 0.88rem; display: flex; gap: 1rem; flex-wrap: wrap; justify-content: space-between; }
+.notice { max-width: var(--measure); margin: 1rem auto 0; padding: 0 1rem; }
+details.tutor { margin: 0 0 1.5rem; }
+details.tutor summary { cursor: pointer; color: var(--muted); font-size: 0.92rem; }
+.toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 0.6rem 1rem; border-radius: var(--radius-small); font-weight: 600; z-index: 20; }
+
+/* In-page confirmation (browser pop-ups are blocked in some embedded views) */
+.confirm-backdrop { position: fixed; inset: 0; background: rgba(10, 14, 20, 0.55); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 30; }
+.confirm-box { background: var(--surface); color: var(--ink); border-radius: var(--radius); max-width: 28rem; width: 100%; padding: 1.4rem 1.5rem; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3); }
+.confirm-box h2 { margin-top: 0; }
+.confirm-box .btn-row { margin-bottom: 0; justify-content: flex-end; }
+
+@media print {
+  .top, .pager, .site-foot, .btn-row, .notice { display: none !important; }
+  body { background: #fff; color: #000; }
+  main { max-width: none; padding: 0; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-inner">
+    <div class="top-row">
+      <div class="brand">Who gets counted?</div>
+      <button class="btn small secondary" type="button" id="resetAll">Reset all answers</button>
+    </div>
+    <nav class="stepnav" aria-label="Exercise steps"><ol id="stepnav"></ol></nav>
+  </div>
+  <div class="budgets" id="budgets" hidden>
+    <div class="budgets-inner">
+      <div class="meter">
+        <span class="meter-label">Money</span>
+        <span class="pips" id="pointPips" aria-hidden="true"></span>
+        <span class="meter-count" id="pointCount" aria-live="polite"></span>
+      </div>
+      <div class="meter">
+        <span class="meter-label">Respondent time</span>
+        <span class="pips" id="minutePips" aria-hidden="true"></span>
+        <span class="meter-count" id="minuteCount" aria-live="polite"></span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="notice" id="storageNotice" hidden>
+  <div class="callout warn"><p>This browser isn’t saving your progress. Keep this tab open until you’ve copied or downloaded your summary.</p></div>
+</div>
+
+<main id="main" tabindex="-1">
+  <noscript><p>This exercise needs JavaScript turned on.</p></noscript>
+</main>
+
+<footer class="site-foot">
+  <span>Your answers are saved in this browser only. Nothing is sent anywhere.</span>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ========================================================================
+     Exercise content
+     ======================================================================== */
+  const BUDGET_POINTS = 10;
+  const BUDGET_MINUTES = 10;
+
+  /* Sampling techniques. Each comes with one invitation route included in its cost. */
+  const INVITE = [
+    { id: "self", label: "Self-selection: anyone who sees your promotion can take part", pts: 0,
+      tech: "Convenience sampling", explain: "whoever is easiest to reach. Here, people choose themselves.",
+      included: "web", routes: ["web-trans", "boards", "audio"] },
+    { id: "systematic", label: "Every fifth passenger on a sample of bus routes, on survey days", pts: 1,
+      tech: "Systematic sampling", explain: "picking every nth person from a sequence.",
+      included: "card", routes: ["card-lang"] },
+    { id: "random", label: "Random sample of households from the council’s address register", pts: 3,
+      tech: "Random sampling", explain: "every household has an equal chance of being chosen.",
+      included: "letter", routes: ["letter-trans", "letter-easy", "letter-large", "door"] },
+    { id: "strat", label: "Random sample of households, split into urban and rural areas so both are included", pts: 4,
+      tech: "Stratified sampling", explain: "dividing the population into groups, then sampling randomly from each.",
+      included: "letter", routes: ["letter-trans", "letter-easy", "letter-large", "door"] }
+  ];
+
+  /* Invitation routes, and which access needs each one reaches. */
+  const ROUTES = {
+    "web": { label: "Council website and social media", pts: 0,
+      reach: { digital: false, english: false, literacy: false, sight: true, deaf: true } },
+    "web-trans": { label: "Online promotion translated into the three most common local languages", pts: 1, reach: { english: true } },
+    "boards": { label: "Advertising boards on buses", pts: 1,
+      reach: { digital: true, english: false, literacy: false, sight: false, deaf: true } },
+    "audio": { label: "Audio adverts on buses and local radio", pts: 2,
+      reach: { digital: true, english: false, literacy: true, sight: true, deaf: false } },
+    "card": { label: "Fieldworkers explain the survey in person and hand out an invitation card", pts: 0,
+      reach: { digital: true, english: false, literacy: true, sight: true, deaf: true } },
+    "card-lang": { label: "Fieldworkers who speak the three most common local languages", pts: 1, reach: { english: true } },
+    "letter": { label: "Invitation letter in standard print, in English", pts: 0,
+      reach: { digital: true, english: false, literacy: false, sight: false, deaf: true } },
+    "letter-trans": { label: "Translated letters in the three most common local languages", pts: 1, reach: { english: true } },
+    "letter-easy": { label: "Easy-read letter", pts: 1, reach: { literacy: true } },
+    "letter-large": { label: "Large print and Braille letters", pts: 1, reach: { sight: true } },
+    "door": { label: "Door-knocking: fieldworkers visit households that haven’t responded", pts: 2,
+      reach: { digital: true, literacy: true, sight: true, deaf: true } }
+  };
+
+  const FORMATS = [
+    { id: "online", short: "Online", label: "Online survey", pts: 1,
+      sub: "Covers the survey platform, data protection checks, protection against bots and duplicate responses, and a design that works with screen readers." },
+    { id: "postal", short: "Postal", label: "Paper questionnaire by post", pts: 2,
+      sub: "Printing, postage and a freepost return envelope, plus typing up the answers." },
+    { id: "phone", short: "Telephone", label: "Telephone interviews", pts: 2,
+      sub: "Interviewers call people and read the questions aloud." },
+    { id: "f2f", short: "Face to face", label: "Face-to-face interviews", pts: 3,
+      sub: "Interviewers meet people in person, at home or wherever suits them, and read the questions aloud." }
+  ];
+
+  /* For each access need: which formats meet it, which can with a paid adjustment, which can't. */
+  const NEEDS = [
+    { id: "digital", label: "No internet or low digital confidence", support: {
+      online: { cant: true }, postal: { meets: true }, phone: { meets: true }, f2f: { meets: true } } },
+    { id: "english", label: "Limited English", hint: "Translations and interpreters cover the three most common local languages.", support: {
+      online: { adj: "Translated online versions", pts: 1 }, postal: { adj: "Translated paper versions", pts: 1 },
+      phone: { adj: "Telephone interpreters", pts: 1 }, f2f: { adj: "Interpreters for interviewers", pts: 1 } } },
+    { id: "literacy", label: "Low literacy or a learning disability", support: {
+      online: { adj: "Easy-read online version", pts: 1 }, postal: { adj: "Easy-read paper version", pts: 1 },
+      phone: { meets: true, how: "questions read aloud" }, f2f: { meets: true, how: "questions read aloud" } } },
+    { id: "sight", label: "Blind or partially sighted", support: {
+      online: { meets: true, how: "works with screen readers" }, postal: { adj: "Large print and Braille versions", pts: 1 },
+      phone: { meets: true }, f2f: { meets: true } } },
+    { id: "deaf", label: "Deaf or hard of hearing", support: {
+      online: { meets: true }, postal: { meets: true }, phone: { cant: true }, f2f: { adj: "British Sign Language interpreter", pts: 1 } } }
+  ];
+
+  const TIMES = [
+    { id: "wk-day", label: "Weekday working hours (9am–5pm)", pts: 0, fixed: true },
+    { id: "wk-morn", label: "Weekday early mornings (6am–9am)", pts: 1 },
+    { id: "wk-eve", label: "Weekday evenings (5pm–9pm)", pts: 1 },
+    { id: "we-day", label: "Weekend working hours (9am–5pm)", pts: 1 },
+    { id: "we-morn", label: "Weekend early mornings (6am–9am)", pts: 2 },
+    { id: "we-eve", label: "Weekend evenings (5pm–9pm)", pts: 2 }
+  ];
+
+  const ADDONS = [
+    { id: "prize", label: "Prize draw for respondents", pts: 1 },
+    { id: "reminder", label: "Reminder letter to people who haven’t responded", pts: 2 }
+  ];
+
+  const QUESTIONS = [
+    { id: "q1", num: "1", text: "How satisfied are you with your local bus service?", answers: "Excellent / Very good / Good / Poor", mins: 1 },
+    { id: "q1a", num: "1a", text: "What is the main reason for your answer?", answers: "Written", mins: 2, parent: "q1" },
+    { id: "q2", num: "2", text: "How often do you travel by bus?", answers: "Daily / Several times a week / Weekly / Monthly", mins: 1 },
+    { id: "q3", num: "3", text: "What, if anything, stops you using public transport more often?", answers: "Written", mins: 2 },
+    { id: "q4", num: "4", text: "When you don’t use the bus, how do you usually travel?", answers: "Car / Taxi / Bicycle / Walk", mins: 1 },
+    { id: "q5", num: "5", text: "Are there journeys you need to make that you can’t make by public transport?", answers: "Yes / No", mins: 1 },
+    { id: "q5a", num: "5a", text: "Which journeys, and at what times of day?", answers: "Written", mins: 2, parent: "q5" },
+    { id: "q6", num: "6", text: "How easy is it to get on and off the bus?", answers: "Very easy / Fairly easy / Fairly difficult / Very difficult", mins: 1 },
+    { id: "q6a", num: "6a", text: "What makes it difficult?", answers: "Written", mins: 2, parent: "q6" },
+    { id: "q7", num: "7", text: "Following the council’s recent investment in new buses, how would you rate the improvements to the service?", answers: "Very good / Good / Neither good nor poor / Poor / Very poor", mins: 1 },
+    { id: "q8", num: "8", text: "Would you use demand-responsive transport if it were available in your area?", answers: "Yes / No / Don’t know", mins: 1 }
+  ];
+
+  const ABOUT = [
+    { id: "none", label: "None", mins: 0, intro: "No questions about the respondent.", items: [] },
+    { id: "broad", label: "Broad", mins: 1, intro: "Respondents are asked:", items: [
+      { id: "ab-age", text: "Which age group are you in?", answers: "16–24 / 25–44 / 45–64 / 65 or over" },
+      { id: "ab-area", text: "Do you live in a town or a village?", answers: "Town / Village" },
+      { id: "ab-dis", text: "Do you have a disability?", answers: "Yes / No / Prefer not to say" }
+    ]},
+    { id: "detailed", label: "Detailed", mins: 2, intro: "Respondents are asked:", items: [
+      { id: "ad-dob", text: "What is your date of birth?", answers: "Written" },
+      { id: "ad-post", text: "What is your full postcode?", answers: "Written" },
+      { id: "ad-eth", text: "What is your ethnic group?", answers: "Choose from a list" },
+      { id: "ad-dis", text: "Do you have a disability? If so, what type?", answers: "Choose from a list" },
+      { id: "ad-occ", text: "What is your occupation?", answers: "Written" }
+    ]}
+  ];
+
+  const PRIZE_QUESTION = { id: "prize-q", text: "To enter the prize draw, please give your email address or phone number.", answers: "Written" };
+
+  /* Suggested answers for the question review, shown only in tutor mode. */
+  const SUGGESTED = {
+    "q1": { verdict: "change", why: "It assumes the respondent uses the bus, and the scale is unbalanced: three positive answers against one negative pushes results upwards. Use a balanced scale (very satisfied to very dissatisfied) and add “I don’t use the bus”." },
+    "q1a": { verdict: "good", why: "Fine as a follow-up, but it’s only as good as question 1, so it inherits the same gaps." },
+    "q2": { verdict: "change", why: "There’s no “Less often” or “Never” option. A non-user who picks “Monthly” becomes a false data point rather than a missing one. Add both options." },
+    "q3": { verdict: "change", why: "A strong question that works for users and non-users, but it says “public transport” while the survey is about buses, so some answers may be about trains. Say “the bus”." },
+    "q4": { verdict: "change", why: "Missing response options: there’s no “Lift from family or friends” and no “Other”. Geoff and Amira, who both rely on lifts, have no answer that fits. Add both." },
+    "q5": { verdict: "change", why: "It says “public transport” rather than “bus”, so it’s inconsistent with the rest of the survey and people may answer about trains. Say “by bus”." },
+    "q5a": { verdict: "good", why: "The most useful information in the bank for deciding routes: which journeys people can’t make, and when." },
+    "q6": { verdict: "change", why: "Only current passengers can answer. Amira, who has stopped using buses, can’t. Add “I don’t use the bus”, or ask whether anything makes it hard or impossible to use the bus." },
+    "q6a": { verdict: "good", why: "Fine as a follow-up for people who still travel, though it misses people who have given up." },
+    "q7": { verdict: "change", why: "Leading: the wording assumes the investment improved the service. Ask instead whether the service is better, about the same or worse than a year ago, with a “Don’t know” option." },
+    "q8": { verdict: "change", why: "Jargon: most residents won’t know what demand-responsive transport is, and “Don’t know” then mixes people who are unsure with people who don’t understand. Use plain language, such as a bus you book in advance that picks you up near your home." },
+    "ab-age": { verdict: "good", why: "Broad age groups are enough to check whether your respondents match the local population." },
+    "ab-area": { verdict: "good", why: "Enough to compare responses from towns and villages." },
+    "ab-dis": { verdict: "change", why: "It relies on people identifying as disabled. Many people who face barriers on buses wouldn’t, such as Geoff or parents with pushchairs. Ask “Do you face any barriers when using buses?” instead." },
+    "ad-dob": { verdict: "change", why: "More detail than the purpose needs, and combined with a postcode it can identify someone. Ask for an age group instead." },
+    "ad-post": { verdict: "change", why: "In a small village, a full postcode plus an age can identify a person. Ask for the area, or the first half of the postcode." },
+    "ad-eth": { verdict: "change", why: "Not needed for this survey’s purpose, so it goes against data minimisation. Remove it, or if there’s a clear reason to keep it, use recognised categories such as the Census list with a self-description option." },
+    "ad-dis": { verdict: "change", why: "Collects sensitive detail the survey doesn’t need. Remove it and ask about barriers instead." },
+    "ad-occ": { verdict: "change", why: "Not needed as asked. What matters for bus times is working pattern, so ask “Do you work nights, early mornings or shifts?”" },
+    "prize-q": { verdict: "change", why: "Collecting an email address or phone number in the same response makes answers identifiable, especially alongside the “About you” answers. Collect prize draw entries on a separate form that isn’t linked to survey responses." }
+  };
+
+  /* Tutor mode password, stored only as a SHA-256 hash. */
+  const TUTOR_HASH = "1de3f9de4efee0b485333561497a14fdb2fcd15703ceb027a8729b513b208c38";
+
+  const PERSONAS = {
+    M: { tag: "night-shift care worker", name: "Marta, 41", bio: "Marta is a care worker who works night shifts across three care homes, finishing at 7am. The buses she needs don’t run when her shifts end, so she mostly pays for taxis. She sleeps during the day." },
+    G: { tag: "lives in a village and doesn’t use the internet", name: "Geoff, 78", bio: "Geoff lives in a village with two buses a week. He gave up his driving licence last year and now relies on neighbours for lifts to the doctor and the supermarket. He doesn’t use the internet." },
+    A: { tag: "wheelchair user who has stopped using buses", name: "Amira, 29", bio: "Amira is a wheelchair user. She stopped using buses after being refused boarding twice because the wheelchair space was full. She now depends on lifts from family, and doubts that the council listens." },
+    T: { tag: "new to the area and still learning English", name: "Tomasz, 35", bio: "Tomasz moved to the area eight months ago and works in a warehouse on the edge of town. He’s still building his English. There’s no direct bus route to his work, so he cycles 6 miles each way, whatever the weather." },
+    P: { tag: "student who takes the bus every day", name: "Priya, 17", bio: "Priya travels to college by bus every day and is very confident online. She follows lots of local accounts on social media. She never opens post addressed to the household." }
+  };
+
+  const FOUR_STEPS = [
+    { k: "invited", name: "Invited", q: "Would this person be in our sample at all?" },
+    { k: "able", name: "Able", q: "Could they respond, given the format, timing and language?" },
+    { k: "willing", name: "Willing", q: "Would they choose to respond?" },
+    { k: "captured", name: "Captured", q: "Would our questions and answer options record their experience?" }
+  ];
+
+  /* ========================================================================
+     State and storage
+     ======================================================================== */
+  const KEY = "who-gets-counted-ex1-v1";
+
+  function freshState() {
+    return {
+      version: 1, step: 0,
+      invites: [], routes: [], formats: [], adjustments: [], times: ["wk-day"], addons: [],
+      questions: [], about: null,
+      expected: "", strengths: "", weaknesses: "",
+      layout: 3,
+      locked: false,
+      personaChoice: [],
+      personas: {},
+      review: {},
+      visited: [0]
+    };
+  }
+
+  let storageOk = true;
+  function load() {
+    try {
+      const raw = window.localStorage.getItem(KEY);
+      if (raw) return migrate(Object.assign(freshState(), JSON.parse(raw)));
+    } catch (e) { storageOk = false; }
+    return freshState();
+  }
+  /* Bring older saved progress up to date with the current options. */
+  function migrate(st) {
+    if (st.respond && (!st.formats || !st.formats.length)) {
+      const map = { online: ["online"], postal: ["online", "postal"], phone: ["online", "phone"], f2f: ["f2f"] };
+      st.formats = map[st.respond] || [];
+    }
+    delete st.respond;
+    const inviteMap = { open: "self", station: "systematic", card: null };
+    if (st.invite in inviteMap) st.invite = inviteMap[st.invite];
+    st.routes = st.routes || [];
+    if (st.layout !== 3) { st.layout = 3; st.step = 0; st.visited = [0]; }
+    if (!Array.isArray(st.invites)) st.invites = st.invite ? [st.invite] : [];
+    delete st.invite;
+    if (!Array.isArray(st.personaChoice)) st.personaChoice = [];
+    delete st.personaOverride; delete st.group; delete st.groupNum; delete st.groupCount;
+    delete st.reasons;
+    st.addons = (st.addons || []).filter((id) => id === "prize" || id === "reminder");
+    st.adjustments = st.adjustments || [];
+    return st;
+  }
+  function save() {
+    try { window.localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch (e) { storageOk = false; showStorageNotice(); }
+  }
+  function showStorageNotice() {
+    document.getElementById("storageNotice").hidden = storageOk;
+  }
+
+  let state = load();
+
+  /* ========================================================================
+     Helpers
+     ======================================================================== */
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const byId = (list, id) => list.find((o) => o.id === id);
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+  const pointsLabel = (n) => n === 0 ? "Free" : plural(n, "point", "points");
+
+  /* Small SHA-256 implementation, so tutor mode works without a secure browser context. */
+  function sha256hex(str) {
+    const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+    const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const bytes = typeof TextEncoder !== "undefined"
+      ? new TextEncoder().encode(str)
+      : Uint8Array.from(unescape(encodeURIComponent(str)), (ch) => ch.charCodeAt(0));
+    const len = bytes.length;
+    const padded = new Uint8Array(((len + 9 + 63) >> 6) << 6);
+    padded.set(bytes); padded[len] = 0x80;
+    const dv = new DataView(padded.buffer);
+    dv.setUint32(padded.length - 8, Math.floor((len * 8) / 4294967296));
+    dv.setUint32(padded.length - 4, (len * 8) >>> 0);
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+    const W = new Uint32Array(64);
+    for (let i = 0; i < padded.length; i += 64) {
+      for (let t = 0; t < 16; t++) W[t] = dv.getUint32(i + t * 4);
+      for (let t = 16; t < 64; t++) {
+        const s0 = rotr(W[t - 15], 7) ^ rotr(W[t - 15], 18) ^ (W[t - 15] >>> 3);
+        const s1 = rotr(W[t - 2], 17) ^ rotr(W[t - 2], 19) ^ (W[t - 2] >>> 10);
+        W[t] = (W[t - 16] + s0 + W[t - 7] + s1) >>> 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let t = 0; t < 64; t++) {
+        const t1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K[t] + W[t]) >>> 0;
+        const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    }
+    return H.map((x) => x.toString(16).padStart(8, "0")).join("");
+  }
+
+  /* Tutor mode lasts until the page is reloaded or reset. */
+  let tutorUnlocked = false;
+  let showAnswers = false;
+
+  function pointsUsed() {
+    let p = 0;
+    state.invites.forEach((id) => { const inv = byId(INVITE, id); if (inv) p += inv.pts; });
+    state.routes.forEach((id) => { if (ROUTES[id]) p += ROUTES[id].pts; });
+    state.formats.forEach((id) => { const f = byId(FORMATS, id); if (f) p += f.pts; });
+    state.adjustments.forEach((key) => { const a = adjustmentFor(key); if (a) p += a.pts; });
+    state.times.forEach((id) => { const t = byId(TIMES, id); if (t) p += t.pts; });
+    state.addons.forEach((id) => { const a = byId(ADDONS, id); if (a) p += a.pts; });
+    return p;
+  }
+  function adjustmentFor(key) {
+    const [fid, nid] = key.split(":");
+    const need = byId(NEEDS, nid); if (!need) return null;
+    const sup = need.support[fid];
+    return sup && sup.adj ? { key: key, format: fid, need: nid, label: sup.adj, pts: sup.pts } : null;
+  }
+  const HOUSEHOLD = ["random", "strat"];
+  function chosenInvites() { return INVITE.filter((t) => state.invites.includes(t.id)); }
+  function activeRoutes() {
+    const ids = [];
+    chosenInvites().forEach((t) => { if (!ids.includes(t.included)) ids.push(t.included); });
+    return ids.concat(state.routes);
+  }
+  function inviteList() { return chosenInvites().map((t) => t.label + " (" + t.tech.toLowerCase() + ")"); }
+  /* Keep only extra routes that belong to a technique still chosen. */
+  function pruneRoutes() {
+    const allowed = [];
+    chosenInvites().forEach((t) => t.routes.forEach((id) => allowed.push(id)));
+    const before = state.routes.length;
+    state.routes = state.routes.filter((id) => allowed.includes(id));
+    return before - state.routes.length;
+  }
+  function routeList() { return activeRoutes().map((id) => ROUTES[id].label); }
+  function needStatus(need) {
+    if (!state.invites.length || !state.formats.length) return { met: false, by: [], via: [], pending: true };
+    const via = activeRoutes().filter((id) => ROUTES[id].reach[need.id] === true).map((id) => ROUTES[id].label);
+    const by = [];
+    state.formats.forEach((fid) => {
+      const sup = need.support[fid];
+      if (sup.meets || (sup.adj && state.adjustments.includes(fid + ":" + need.id))) by.push(byId(FORMATS, fid).short);
+    });
+    const inviteOk = via.length > 0, respondOk = by.length > 0;
+    return { met: inviteOk && respondOk, by: by, via: via, inviteOk: inviteOk, respondOk: respondOk };
+  }
+  function needsMet() { return NEEDS.filter((n) => needStatus(n).met); }
+  function timingMatters() {
+    return state.invites.includes("systematic") || state.routes.includes("door") || state.formats.includes("phone") || state.formats.includes("f2f");
+  }
+  function formatList() { return FORMATS.filter((f) => state.formats.includes(f.id)).map((f) => f.short); }
+  function adjustmentList() {
+    return state.adjustments.map(adjustmentFor).filter(Boolean).map((a) => a.label + " (" + byId(FORMATS, a.format).short.toLowerCase() + ")");
+  }
+  function minutesUsed() {
+    let m = 0;
+    state.questions.forEach((id) => { const q = byId(QUESTIONS, id); if (q) m += q.mins; });
+    const ab = byId(ABOUT, state.about); if (ab) m += ab.mins;
+    return m;
+  }
+  function orderedQuestions() {
+    return QUESTIONS.filter((q) => state.questions.includes(q.id));
+  }
+  function personaPair() {
+    return Object.keys(PERSONAS).filter((pid) => state.personaChoice.includes(pid)).slice(0, 2);
+  }
+  function personaData(pid) {
+    if (!state.personas[pid]) state.personas[pid] = { steps: {} };
+    return state.personas[pid];
+  }
+  function dropOut(pid) {
+    const d = personaData(pid);
+    for (let i = 0; i < FOUR_STEPS.length; i++) {
+      const v = d.steps[FOUR_STEPS[i].k];
+      if (v === "no") return { index: i, status: "out" };
+      if (v !== "yes") return { index: i, status: "pending" };
+    }
+    return { index: 4, status: "in" };
+  }
+
+  /* All items for the question review, with whether each is in this group's survey. */
+  function reviewItems() {
+    const items = QUESTIONS.map((q) => ({
+      id: q.id, code: "Q" + q.num, group: "Question bank", label: q.num + ". " + q.text,
+      answers: q.answers, inSurvey: state.questions.includes(q.id)
+    }));
+    ABOUT.forEach((ab) => ab.items.forEach((it) => items.push({
+      id: it.id, code: (ab.id === "broad" ? "Broad: " : "Detailed: ") + it.text, group: "“About you” questions",
+      label: (ab.id === "broad" ? "Broad: " : "Detailed: ") + it.text,
+      answers: it.answers, inSurvey: state.about === ab.id
+    })));
+    items.push({ id: PRIZE_QUESTION.id, code: "Prize draw contact details", group: "Prize draw", label: "Prize draw: " + PRIZE_QUESTION.text,
+      answers: PRIZE_QUESTION.answers, inSurvey: state.addons.includes("prize") });
+    return items;
+  }
+
+  /* ========================================================================
+     Step renderers
+     ======================================================================== */
+  const dis = () => (state.locked ? " disabled" : "");
+  function lockedBanner() {
+    return state.locked
+      ? '<div class="callout"><p>Your design is locked, so these choices can’t be changed now. You’re testing the design you committed to.</p></div>'
+      : "";
+  }
+
+  function renderScenario() {
+    return (
+      '<h1 tabindex="-1">The scenario</h1>' +
+      '<div class="callout"><p>Your group will design a council survey on a fixed budget, test it against two local residents, then review what it asks. One person types for the group while everyone discusses, sharing their screen in your breakout room.</p></div>' +
+      '<div class="panel"><p>Hedgeford Borough Council is reviewing its bus network and wants to understand residents’ experiences of public transport. The results will decide which routes are expanded, changed or cut next year.</p>' +
+      '<p>The cabinet member for transport wants <strong>at least 1,000 responses within three weeks</strong>.</p>' +
+      "<p>Your group has been asked to design the survey.</p></div>" +
+      "<h2>Your task</h2>" +
+      "<p>You have two budgets to work within.</p>" +
+      '<ul class="plain"><li><strong>Money: ' + BUDGET_POINTS + " points.</strong> Spend these on who you invite and how you reach them.</li>" +
+      "<li><strong>Respondent time: " + BUDGET_MINUTES + " minutes.</strong> Your survey can take no longer than " + BUDGET_MINUTES + " minutes to complete, because every extra minute means fewer people finish it. Spend this on your questions and your “About you” section.</li></ul>" +
+      "<p>You can’t afford everything in either budget, so you’ll have to make trade-offs. There’s no single right answer, but be ready to defend your choices.</p>"
+    );
+  }
+
+  function optionRow(type, field, o, checked, extra) {
+    const cost = o.fixed ? "Included" : (field === "questions" || field === "about" ? plural(o.mins, "minute", "minutes") : pointsLabel(o.pts));
+    const disabled = o.fixed || state.locked;
+    return (
+      '<label class="option' + (extra && extra.cls ? " " + extra.cls : "") + '" data-opt="' + esc(o.id) + '">' +
+      '<input type="' + type + '" name="' + field + '" value="' + esc(o.id) + '" data-field="' + field + '"' +
+      (checked ? " checked" : "") + (disabled ? " disabled" : "") + ">" +
+      '<span class="option-text">' + (extra && extra.prefix ? extra.prefix : "") + esc(o.label || o.text) +
+      (extra && extra.sub ? '<span class="option-sub">' + extra.sub + "</span>" : "") + "</span>" +
+      '<span class="cost">' + cost + "</span>" +
+      '<span class="limit" hidden></span>' +
+      "</label>"
+    );
+  }
+
+  function renderReach() {
+    let html = '<h1 tabindex="-1">Reaching people</h1>' + lockedBanner() +
+      '<p class="lede">Spend up to ' + BUDGET_POINTS + " points on who you invite and how you reach them.</p>";
+    html += '<fieldset><legend>Who is invited</legend><p class="hint">Choose one or more. The way you choose people to take part is called a sampling technique. You can only choose one of the two household samples.</p>';
+    INVITE.forEach((o) => {
+      html += '<div class="invite-choice">' +
+        optionRow("checkbox", "invite", o, state.invites.includes(o.id), { sub: "<strong>" + esc(o.tech) + ":</strong> " + esc(o.explain) }) +
+        '<div class="subroutes" data-routes-for="' + o.id + '"' + (state.invites.includes(o.id) ? "" : " hidden") + ">" + routesFor(o) + "</div></div>";
+    });
+    html += "</fieldset>";
+    html += '<fieldset><legend>How people respond</legend><p class="hint">Choose one or more formats. Each format suits some people and excludes others.</p>';
+    FORMATS.forEach((o) => { html += optionRow("checkbox", "formats", o, state.formats.includes(o.id), { sub: esc(o.sub) }); });
+    html += "</fieldset>";
+    html += '<fieldset><legend>Access needs</legend><p class="hint">A need is met when your invitation reaches people with that need and at least one of your formats lets them respond. Some formats meet a need automatically, some can with a paid adjustment, and some can’t meet it at all.</p>' +
+      '<div id="accessNeeds">' + accessNeedsHtml() + "</div></fieldset>";
+    html += '<fieldset><legend>When fieldwork happens</legend><p class="hint" id="timesHint"></p>';
+    TIMES.forEach((o) => { html += optionRow("checkbox", "times", o, o.fixed || state.times.includes(o.id)); });
+    html += "</fieldset>";
+    html += '<fieldset><legend>Add-ons</legend><p class="hint">Optional. Choose any you can afford.</p>';
+    ADDONS.forEach((o) => { html += optionRow("checkbox", "addons", o, state.addons.includes(o.id)); });
+    html += "</fieldset>";
+    return html;
+  }
+
+  /* The invitation routes for one technique, shown beneath it when it's chosen. */
+  function routesFor(t) {
+    if (!state.invites.includes(t.id)) return "";
+    let html = '<p class="subroutes-title" id="routes-' + t.id + '">How you invite them</p>' +
+      '<p class="hint">This technique comes with one way of inviting people. Add other routes to reach people it misses.</p>' +
+      '<div role="group" aria-labelledby="routes-' + t.id + '">';
+    html += optionRow("checkbox", "route-fixed", Object.assign({ id: t.included, fixed: true }, ROUTES[t.included]), true);
+    t.routes.forEach((id) => {
+      html += optionRow("checkbox", "routes", Object.assign({ id: id }, ROUTES[id]), state.routes.includes(id));
+    });
+    return html + "</div>";
+  }
+  function redrawRoutes() {
+    INVITE.forEach((t) => {
+      const box = document.querySelector('[data-routes-for="' + t.id + '"]');
+      if (!box) return;
+      box.innerHTML = routesFor(t);
+      box.hidden = !state.invites.includes(t.id);
+    });
+  }
+
+  function accessNeedsHtml() {
+    if (!state.invites.length || !state.formats.length) {
+      return '<p class="muted">Choose who is invited and at least one format to see which access needs your survey meets. Both matter: people can only respond if the invitation reaches them.</p>';
+    }
+    let html = '<p class="access-summary" id="accessSummary"></p>';
+    NEEDS.forEach((need) => {
+      html += '<div class="need" data-need="' + need.id + '"><div class="need-head"><span class="need-name">' + esc(need.label) + '</span>' +
+        '<span class="need-status" data-need-status="' + need.id + '"></span></div>' +
+        (need.hint ? '<p class="hint">' + esc(need.hint) + "</p>" : "") +
+        '<div class="need-row"><span class="need-format">Invitation</span><span class="need-fixed" data-need-invite="' + need.id + '"></span></div>';
+      FORMATS.filter((f) => state.formats.includes(f.id)).forEach((f) => {
+        const sup = need.support[f.id];
+        html += '<div class="need-row"><span class="need-format">Response: ' + esc(f.short.toLowerCase()) + "</span>";
+        if (sup.meets) html += '<span class="need-fixed">Meets this need' + (sup.how ? ": " + esc(sup.how) : "") + "</span>";
+        else if (sup.cant) html += '<span class="need-fixed cant">Can’t meet this need</span>';
+        else {
+          const key = f.id + ":" + need.id;
+          html += optionRow("checkbox", "adjust", { id: key, label: sup.adj, pts: sup.pts }, state.adjustments.includes(key));
+        }
+        html += "</div>";
+      });
+      html += "</div>";
+    });
+    return html;
+  }
+
+  function renderQuestions() {
+    let html = '<h1 tabindex="-1">Questions</h1>' + lockedBanner() +
+      '<p class="lede">Choose the questions your survey will ask. Questions where people choose from set answers take 1 minute; questions where people write their own answer take 2 minutes.</p>' +
+      '<p class="hint">A follow-up question (marked “a”) can only be asked together with the question before it, so choosing it adds both.</p>' +
+      "<fieldset><legend>Question bank</legend>";
+    QUESTIONS.forEach((q) => {
+      html += optionRow("checkbox", "questions", q, state.questions.includes(q.id), {
+        cls: q.parent ? "followup" : "",
+        prefix: '<span class="qnum">' + esc(q.num) + "</span>",
+        sub: esc(q.answers === "Written" ? "Written answer" : q.answers)
+      });
+    });
+    html += "</fieldset>";
+    return html;
+  }
+
+  function renderAbout() {
+    let html = '<h1 tabindex="-1">About you</h1>' + lockedBanner() +
+      '<p class="lede">Surveys often end with questions about the respondent. Choose which set of questions your survey will ask.</p>' +
+      "<fieldset><legend>“About you” section</legend><p class=\"hint\">Choose one.</p>";
+    ABOUT.forEach((ab) => {
+      let sub = esc(ab.intro);
+      if (ab.items.length) {
+        sub += '<ul class="plain">' + ab.items.map((it) => "<li>" + esc(it.text) + (it.answers !== "Written" ? " (" + esc(it.answers) + ")" : "") + "</li>").join("") + "</ul>";
+      }
+      html += optionRow("radio", "about", ab, state.about === ab.id, { sub: sub });
+    });
+    html += "</fieldset>";
+    if (state.addons.includes("prize")) {
+      html += '<div class="callout"><p><strong>Prize draw entry.</strong> Because you chose the prize draw, your survey will also end with: “' + esc(PRIZE_QUESTION.text) + "” This adds no time.</p></div>";
+    }
+    return html;
+  }
+
+  function previewQuestion(text, answers, num) {
+    let body;
+    if (answers === "Written" || answers === "Choose from a list") {
+      body = '<div class="pq-box" aria-hidden="true"></div>' + (answers === "Choose from a list" ? '<p class="hint">Choose from a list</p>' : "");
+    } else {
+      body = '<div class="pq-opts">' + answers.split(" / ").map((a) => "<span>" + esc(a) + "</span>").join("") + "</div>";
+    }
+    return '<div class="pq"><p class="pq-text">' + (num ? esc(num) + ". " : "") + esc(text) + "</p>" + body + "</div>";
+  }
+
+  function missingForLock() {
+    const missing = [];
+    if (!state.invites.length) missing.push("who is invited");
+    if (!state.formats.length) missing.push("at least one response format");
+    if (!state.questions.length) missing.push("at least one question");
+    if (!state.about) missing.push("your “About you” section");
+    return missing;
+  }
+
+  function renderPreview() {
+    const ab = byId(ABOUT, state.about);
+    const unmet = NEEDS.filter((n) => !needStatus(n).met).map((n) => n.label);
+    let html = '<h1 tabindex="-1">Preview and lock</h1>' +
+      '<p class="lede">This is your survey as a resident would see it. Check it, then lock your design. Once it’s locked, you can’t change it.</p>';
+    html += '<div class="survey"><div class="survey-meta">' +
+      "<p><strong>Who is invited:</strong> " + (state.invites.length ? esc(inviteList().join("; ")) : "Not chosen") + "</p>" +
+      "<p><strong>How they’re invited:</strong> " + (state.invites.length ? esc(routeList().join("; ")) : "Not chosen") + "</p>" +
+      "<p><strong>How people respond:</strong> " + (state.formats.length ? esc(formatList().join(", ")) : "Not chosen") + "</p>" +
+      "<p><strong>Access adjustments:</strong> " + esc(adjustmentList().join("; ") || "None") + "</p>" +
+      "<p><strong>Access needs not met:</strong> " + esc(unmet.join("; ") || "None") + "</p>" +
+      "<p><strong>Fieldwork times:</strong> " + (timingMatters() ? esc(state.times.map((id) => byId(TIMES, id).label).join("; ")) : "Not needed: people can respond at any time") + "</p>" +
+      "<p><strong>Add-ons:</strong> " + esc(state.addons.map((id) => byId(ADDONS, id).label).join("; ") || "None") + "</p>" +
+      "<p><strong>Time to complete:</strong> about " + plural(minutesUsed(), "minute", "minutes") + "</p></div>";
+    html += "<h2>Hedgeford Borough Council: your bus service</h2>";
+    const qs = orderedQuestions();
+    html += qs.length ? qs.map((q) => previewQuestion(q.text, q.answers, q.num)).join("") : '<p class="muted">No questions chosen yet.</p>';
+    if (ab && ab.items.length) {
+      html += '<div class="survey-section"><h3>About you</h3>' + ab.items.map((it) => previewQuestion(it.text, it.answers)).join("") + "</div>";
+    }
+    if (state.addons.includes("prize")) {
+      html += '<div class="survey-section"><h3>Prize draw</h3>' + previewQuestion(PRIZE_QUESTION.text, PRIZE_QUESTION.answers) + "</div>";
+    }
+    html += "</div>";
+
+    html += "<h2>Your assessment</h2>" +
+      '<div class="field-row"><label class="field" for="expected">How many responses do you think your design will get in three weeks?</label>' +
+      '<input type="number" min="0" step="1" id="expected" data-field="expected" value="' + esc(state.expected) + '"' + dis() + ' style="max-width:12rem"></div>' +
+      '<div class="field-row"><label class="field" for="strengths">What are the strengths of your design?</label>' +
+      '<textarea id="strengths" data-field="strengths"' + dis() + ">" + esc(state.strengths) + "</textarea></div>" +
+      '<div class="field-row"><label class="field" for="weaknesses">What are its weaknesses? Who might it miss?</label>' +
+      '<textarea id="weaknesses" data-field="weaknesses"' + dis() + ">" + esc(state.weaknesses) + "</textarea></div>";
+
+    if (state.locked) {
+      html += '<div class="callout good"><p>Your design is locked. Move on to the persona challenge.</p></div>' +
+        '<details class="tutor"><summary>Tutor: unlock this design</summary><p class="hint">Use this only if a group locked by mistake.</p>' +
+        '<button class="btn small secondary" type="button" data-action="unlock">Unlock design</button></details>';
+    } else {
+      const missing = missingForLock();
+      if (missing.length) {
+        html += '<div class="callout warn"><p>Before you can lock your design, choose ' + esc(missing.join(", ")) + ".</p></div>";
+      } else {
+        html += '<div class="callout"><p>When you lock your design, your tutor will ask you to test it against two local residents.</p></div>';
+      }
+    }
+    return html;
+  }
+
+  function lockGate(title) {
+    return '<h1 tabindex="-1">' + esc(title) + "</h1>" +
+      '<div class="callout warn"><p>Lock your design first. You need to test the design you committed to.</p></div>' +
+      '<button class="btn" type="button" data-goto="preview">Go to preview and lock</button>';
+  }
+
+  function personaCardsHtml() {
+    const pair = personaPair();
+    if (pair.length < 2) {
+      return '<p class="muted">Choose ' + (pair.length ? "one more resident" : "two residents") + " to start the test.</p>";
+    }
+    let html = "";
+    pair.forEach((pid) => {
+      const p = PERSONAS[pid], d = personaData(pid);
+      html += '<section class="persona" data-persona="' + pid + '" aria-labelledby="p-' + pid + '">' +
+        '<h2 id="p-' + pid + '">' + esc(p.name) + "</h2>" +
+        '<p class="persona-bio">' + esc(p.bio) + "</p>";
+      FOUR_STEPS.forEach((st, i) => {
+        const v = d.steps[st.k] || "";
+        const nm = "ps-" + pid + "-" + st.k;
+        html += '<div class="test-step" data-step-index="' + i + '">' +
+          '<div id="' + nm + '-l"><span class="step-name">' + (i + 1) + ". " + esc(st.name) + '</span><span class="step-q">' + esc(st.q) + "</span></div>" +
+          '<div class="yesno" role="radiogroup" aria-labelledby="' + nm + '-l">' +
+          '<label><input type="radio" name="' + nm + '" value="yes" data-field="pstep" data-p="' + pid + '" data-k="' + st.k + '"' + (v === "yes" ? " checked" : "") + "> Yes</label>" +
+          '<label><input type="radio" name="' + nm + '" value="no" data-field="pstep" data-p="' + pid + '" data-k="' + st.k + '"' + (v === "no" ? " checked" : "") + "> No</label>" +
+          "</div></div>";
+      });
+      html += '<div class="status pending" data-status="' + pid + '" aria-live="polite"></div></section>';
+    });
+    return html;
+  }
+
+  function renderPersonas() {
+    if (!state.locked) return lockGate("Persona challenge");
+    let html = '<h1 tabindex="-1">Persona challenge</h1>' +
+      '<p class="lede">Test your locked design against two local residents. For each person, answer yes or no at each step. Stop at the first “no”: that’s where they drop out of your survey.</p>' +
+      '<fieldset><legend>Choose two residents</legend><p class="hint">Your tutor may tell you which two to choose.</p>';
+    Object.keys(PERSONAS).forEach((pid) => {
+      const p = PERSONAS[pid];
+      html += '<label class="option"><input type="checkbox" data-field="personaPick" value="' + pid + '"' +
+        (state.personaChoice.includes(pid) ? " checked" : "") + '><span class="option-text">' + esc(p.name) +
+        '<span class="option-sub">' + esc(p.tag.charAt(0).toUpperCase() + p.tag.slice(1)) + "</span></span><span></span></label>";
+    });
+    html += '</fieldset><div id="personaCards">' + personaCardsHtml() + "</div>";
+    return html;
+  }
+
+  function refreshPersonaPicker() {
+    const full = personaPair().length >= 2;
+    main.querySelectorAll('input[data-field="personaPick"]').forEach((el) => {
+      el.disabled = full && !el.checked;
+      el.closest(".option").classList.toggle("is-disabled", el.disabled);
+    });
+  }
+
+  function tutorAnswerHtml(id) {
+    const a = SUGGESTED[id];
+    if (!tutorUnlocked || !a) return "";
+    return '<div class="tutor-answer"' + (showAnswers ? "" : " hidden") + '>' +
+      '<div class="tutor-answer-head"><span class="verdict ' + a.verdict + '">Suggested: ' + (a.verdict === "good" ? "Good to go" : "Requires changes") + "</span>" +
+      '<button class="btn small secondary" type="button" data-action="why" aria-expanded="false" aria-controls="why-' + id + '">Why?</button></div>' +
+      '<p class="why" id="why-' + id + '" hidden>' + esc(a.why) + "</p></div>";
+  }
+
+  function renderReview() {
+    if (!state.locked) return lockGate("Question review");
+    const items = reviewItems();
+    let html = '<h1 tabindex="-1">Question review</h1>' +
+      '<p class="lede">You’ve seen who your survey misses. Now look at what it asks.</p>' +
+      "<p>For every item, including the ones you didn’t choose, decide whether it’s <strong>good to go</strong> or <strong>requires changes</strong>. If it requires changes, say what you would change, or rewrite it. Think about your personas: how would each of them answer?</p>" +
+      '<p class="hint" id="reviewCount" aria-live="polite"></p>' +
+      '<div class="tutor-bar"><span class="tutor-label">Tutor mode' + (tutorUnlocked ? " is on" : "") + "</span>" +
+      (tutorUnlocked
+        ? '<button class="btn small" type="button" data-action="toggle-answers" aria-pressed="' + showAnswers + '">' + (showAnswers ? "Hide suggested answers" : "Show suggested answers") + "</button>" +
+          '<button class="btn small secondary" type="button" data-action="tutor-lock">Turn off tutor mode</button>'
+        : '<button class="btn small secondary" type="button" data-action="tutor-unlock">Unlock tutor mode</button>') +
+      "</div>";
+    let lastGroup = "";
+    items.forEach((it) => {
+      if (it.group !== lastGroup) { html += '<h2 class="review-group-title">' + esc(it.group) + "</h2>"; lastGroup = it.group; }
+      const r = state.review[it.id] || {};
+      const nm = "rv-" + it.id;
+      html += '<div class="review-item" data-item="' + it.id + '">' +
+        '<div class="review-head"><div class="review-q" id="' + nm + '-l">' + esc(it.label) +
+        '<span class="answers">' + esc(it.answers === "Written" ? "Written answer" : it.answers) + "</span></div>" +
+        '<span class="tag' + (it.inSurvey ? "" : " off") + '">' + (it.inSurvey ? "In your survey" : "Not in your survey") + "</span></div>" +
+        '<div class="rating" role="radiogroup" aria-labelledby="' + nm + '-l">' +
+        '<label><input type="radio" name="' + nm + '" value="good" data-field="rating" data-item="' + it.id + '"' + (r.rating === "good" ? " checked" : "") + "> Good to go</label>" +
+        '<label><input type="radio" name="' + nm + '" value="change" data-field="rating" data-item="' + it.id + '"' + (r.rating === "change" ? " checked" : "") + "> Requires changes</label></div>" +
+        '<div class="change-box"' + (r.rating === "change" ? "" : " hidden") + '><label class="field" for="' + nm + '-c">What would you change?</label>' +
+        '<textarea id="' + nm + '-c" data-field="change" data-item="' + it.id + '">' + esc(r.change || "") + "</textarea></div>" +
+        tutorAnswerHtml(it.id) +
+        "</div>";
+    });
+    return html;
+  }
+
+  /* Summary data shared by the on-screen summary and the copied text. */
+  function summaryData() {
+    const ab = byId(ABOUT, state.about);
+    const invPts = chosenInvites().reduce((t, x) => t + x.pts, 0);
+    const fmtPts = state.formats.reduce((s, id) => s + byId(FORMATS, id).pts, 0);
+    const adjPts = state.adjustments.map(adjustmentFor).filter(Boolean).reduce((s, a) => s + a.pts, 0);
+    const unmet = NEEDS.filter((n) => !needStatus(n).met).map((n) => n.label);
+    const timePts = state.times.reduce((s, id) => s + byId(TIMES, id).pts, 0);
+    const addPts = state.addons.reduce((s, id) => s + byId(ADDONS, id).pts, 0);
+    const qMins = orderedQuestions().reduce((s, q) => s + q.mins, 0);
+    const design = [
+      { decision: "Who is invited", choice: inviteList().join("; ") || "Not chosen", pts: invPts, mins: null },
+      { decision: "How you invite them", choice: routeList().join("; ") || "Not chosen", pts: state.routes.reduce((t, id) => t + ROUTES[id].pts, 0), mins: null },
+      { decision: "How people respond", choice: formatList().join(", ") || "Not chosen", pts: fmtPts, mins: null },
+      { decision: "Access adjustments", choice: (adjustmentList().join("; ") || "None") + ". Needs not met: " + (unmet.join("; ") || "none"), pts: adjPts, mins: null },
+      { decision: "When fieldwork happens", choice: timingMatters() ? state.times.map((id) => byId(TIMES, id).label).join("; ") : "Not needed", pts: timePts, mins: null },
+      { decision: "Add-ons", choice: state.addons.map((id) => byId(ADDONS, id).label).join("; ") || "None", pts: addPts, mins: null },
+      { decision: "Questions", choice: orderedQuestions().map((q) => q.num).join(", ") || "None", pts: null, mins: qMins },
+      { decision: "“About you” section", choice: ab ? ab.label : "Not chosen", pts: null, mins: ab ? ab.mins : 0 }
+    ];
+    const personas = personaPair().map((pid) => {
+      const d = personaData(pid), r = dropOut(pid);
+      let result;
+      if (r.status === "out") result = "Drops out at " + FOUR_STEPS[r.index].name;
+      else if (r.status === "in") result = "Stays in the survey";
+      else result = "Not finished";
+      return { name: PERSONAS[pid].name, result: result };
+    });
+    const items = reviewItems();
+    const changes = items.filter((it) => (state.review[it.id] || {}).rating === "change");
+    const good = items.filter((it) => (state.review[it.id] || {}).rating === "good");
+    const unrated = items.filter((it) => !(state.review[it.id] || {}).rating);
+    return { design, personas, changes, good, unrated };
+  }
+
+  function summaryText() {
+    const s = summaryData();
+    const lines = [];
+    lines.push("WHO GETS COUNTED? GROUP SUMMARY");
+    lines.push("");
+    lines.push("DESIGN");
+    s.design.forEach((d) => {
+      const cost = d.pts != null ? pointsLabel(d.pts) : plural(d.mins, "minute", "minutes");
+      lines.push("- " + d.decision + ": " + d.choice + " [" + cost + "]");
+    });
+    lines.push("Money used: " + pointsUsed() + " of " + BUDGET_POINTS + " points");
+    lines.push("Respondent time used: " + minutesUsed() + " of " + BUDGET_MINUTES + " minutes");
+    lines.push("Expected responses in three weeks: " + (state.expected || "not given"));
+    lines.push("Strengths: " + (state.strengths || "not given"));
+    lines.push("Weaknesses: " + (state.weaknesses || "not given"));
+    lines.push("");
+    lines.push("PERSONA CHALLENGE");
+    if (!s.personas.length) lines.push("- No residents tested yet");
+    s.personas.forEach((p) => {
+      lines.push("- " + p.name + ": " + p.result);
+    });
+    lines.push("");
+    lines.push("QUESTION REVIEW");
+    lines.push("Requires changes:");
+    if (!s.changes.length) lines.push("- None");
+    s.changes.forEach((it) => {
+      lines.push("- " + it.label + (it.inSurvey ? " (in our survey)" : ""));
+      const c = (state.review[it.id] || {}).change;
+      if (c) lines.push("  Change: " + c);
+    });
+    lines.push("Good to go: " + (s.good.map((it) => it.code).join("; ") || "None"));
+    if (s.unrated.length) lines.push("Not reviewed: " + s.unrated.length + " items");
+    return lines.join("\n");
+  }
+
+  function renderSummary() {
+    if (!state.locked) return lockGate("Group summary");
+    const s = summaryData();
+    let html = '<h1 tabindex="-1">Group summary</h1>' +
+      '<p class="lede">Share this screen in the main room, or copy it into the chat.</p>' +
+      '<div class="btn-row"><button class="btn" type="button" data-action="copy">Copy summary</button>' +
+      '<button class="btn secondary" type="button" data-action="download">Download summary</button>' +
+      '<button class="btn secondary" type="button" data-action="print">Print</button></div>';
+
+    html += "<h2>Design</h2><div class=\"table-wrap\"><table class=\"summary\"><thead><tr><th>Decision</th><th>Choice</th><th>Cost</th></tr></thead><tbody>";
+    s.design.forEach((d) => {
+      const cost = d.pts != null ? pointsLabel(d.pts) : plural(d.mins, "minute", "minutes");
+      html += "<tr><td>" + esc(d.decision) + "</td><td>" + esc(d.choice) + "</td><td>" + esc(cost) + "</td></tr>";
+    });
+    html += "</tbody></table></div>" +
+      "<p><strong>Money used:</strong> " + pointsUsed() + " of " + BUDGET_POINTS + " points. <strong>Respondent time:</strong> " + minutesUsed() + " of " + BUDGET_MINUTES + " minutes. <strong>Expected responses:</strong> " + esc(state.expected || "not given") + ".</p>" +
+      "<h3>Strengths</h3><p>" + (state.strengths ? esc(state.strengths) : '<span class="muted">Not given</span>') + "</p>" +
+      "<h3>Weaknesses</h3><p>" + (state.weaknesses ? esc(state.weaknesses) : '<span class="muted">Not given</span>') + "</p>";
+
+    html += "<h2>Persona challenge</h2><div class=\"table-wrap\"><table class=\"summary\"><thead><tr><th>Persona</th><th>Result</th></tr></thead><tbody>";
+    if (!s.personas.length) html += '<tr><td colspan="2" class="muted">No residents tested yet</td></tr>';
+    s.personas.forEach((p) => {
+      html += "<tr><td>" + esc(p.name) + "</td><td>" + esc(p.result) + "</td></tr>";
+    });
+    html += "</tbody></table></div>";
+
+    html += "<h2>Question review</h2>";
+    if (s.changes.length) {
+      html += "<h3>Requires changes</h3><div class=\"table-wrap\"><table class=\"summary\"><thead><tr><th>Item</th><th>In our survey?</th><th>What we’d change</th></tr></thead><tbody>";
+      s.changes.forEach((it) => {
+        html += "<tr><td>" + esc(it.label) + "</td><td>" + (it.inSurvey ? "Yes" : "No") + "</td><td>" + esc((state.review[it.id] || {}).change || "") + "</td></tr>";
+      });
+      html += "</tbody></table></div>";
+    } else {
+      html += '<p class="muted">No items marked as requiring changes.</p>';
+    }
+    html += "<p><strong>Good to go:</strong> " + esc(s.good.map((it) => it.code).join("; ") || "None") + "</p>";
+    if (s.unrated.length) html += '<p class="muted">' + plural(s.unrated.length, "item", "items") + " not reviewed yet.</p>";
+    return html;
+  }
+
+  function renderAfter() {
+    return (
+      '<h1 tabindex="-1">After the session</h1>' +
+      "<p>To explore these ideas further, try two of the eLearning modules:</p>" +
+      /* TODO: add links to the eLearning modules once public URLs are confirmed. */
+      '<ul class="plain"><li><strong>Sources of Bias During Data Collection:</strong> sampling techniques, the main types of bias, and how targets affect data collection.</li>' +
+      "<li><strong>Navigating Bias in Terminology:</strong> how question wording and answer options shape the data you collect, and why collecting less data can reduce bias.</li></ul>" +
+      '<div class="callout"><p>Your group’s work is saved in this browser only. If you want to keep it, go back to the group summary and copy or download it.</p></div>'
+    );
+  }
+
+  const STEPS = [
+    { id: "scenario", title: "Scenario", render: renderScenario },
+    { id: "reach", title: "Reaching people", render: renderReach },
+    { id: "questions", title: "Questions", render: renderQuestions },
+    { id: "about", title: "About you", render: renderAbout },
+    { id: "preview", title: "Preview and lock", render: renderPreview },
+    { id: "personas", title: "Personas", render: renderPersonas },
+    { id: "review", title: "Question review", render: renderReview },
+    { id: "summary", title: "Summary", render: renderSummary },
+    { id: "after", title: "After the session", render: renderAfter }
+  ];
+  const stepIndex = (id) => STEPS.findIndex((s) => s.id === id);
+
+  /* ========================================================================
+     Live updates: budgets, disabled options, persona status, review count
+     ======================================================================== */
+  function renderMeters() {
+    const show = ["reach", "questions", "about", "preview"].includes(STEPS[state.step].id);
+    document.getElementById("budgets").hidden = !show;
+    if (!show) return;
+    const p = pointsUsed(), m = minutesUsed();
+    let pp = "", mp = "";
+    for (let i = 0; i < BUDGET_POINTS; i++) pp += '<span class="pip' + (i < p ? " on" : "") + '"></span>';
+    for (let i = 0; i < BUDGET_MINUTES; i++) mp += '<span class="pip' + (i < m ? " on" : "") + '"></span>';
+    document.getElementById("pointPips").innerHTML = pp;
+    document.getElementById("minutePips").innerHTML = mp;
+    document.getElementById("pointCount").textContent = p + " of " + BUDGET_POINTS + " points used";
+    document.getElementById("minuteCount").textContent = m + " of " + BUDGET_MINUTES + " minutes used";
+  }
+
+  function setLimit(input, allowed, message) {
+    const row = input.closest(".option");
+    const isFixed = input.dataset.field === "route-fixed" || (input.dataset.field === "times" && byId(TIMES, input.value) && byId(TIMES, input.value).fixed);
+    const block = !allowed && !input.checked;
+    input.disabled = state.locked || isFixed || block;
+    if (!row) return;
+    row.classList.toggle("is-disabled", input.disabled && !input.checked);
+    const lim = row.querySelector(".limit");
+    if (lim) { lim.hidden = !block || state.locked; lim.textContent = block ? message : ""; }
+  }
+
+  function refreshChoices() {
+    const main = document.getElementById("main");
+    const p = pointsUsed(), m = minutesUsed();
+    const pointMsg = "Not enough points left";
+    const minuteMsg = "Not enough respondent time left";
+    main.querySelectorAll('input[data-field="invite"]').forEach((el) => {
+      const o = byId(INVITE, el.value);
+      let after = p + o.pts;
+      /* Swapping one household sample for the other keeps its letter routes. */
+      const other = HOUSEHOLD.includes(o.id) ? state.invites.find((id) => HOUSEHOLD.includes(id) && id !== o.id) : null;
+      if (other) after -= byId(INVITE, other).pts;
+      setLimit(el, after <= BUDGET_POINTS, pointMsg);
+    });
+    main.querySelectorAll('input[data-field="routes"]').forEach((el) => {
+      setLimit(el, p + ROUTES[el.value].pts <= BUDGET_POINTS, pointMsg);
+    });
+    main.querySelectorAll('input[data-field="formats"]').forEach((el) => {
+      setLimit(el, p + byId(FORMATS, el.value).pts <= BUDGET_POINTS, pointMsg);
+    });
+    main.querySelectorAll('input[data-field="adjust"]').forEach((el) => {
+      setLimit(el, p + adjustmentFor(el.value).pts <= BUDGET_POINTS, pointMsg);
+    });
+    const matters = timingMatters();
+    const hint = document.getElementById("timesHint");
+    if (hint) hint.textContent = matters
+      ? "These are the times your fieldwork team is out on buses, knocking on doors, or making calls and interviews. Weekday working hours are included; add as many other times as you can afford."
+      : "Not needed for your design: people can respond online or by post at any time. Fieldwork times only matter if your team samples passengers on buses, knocks on doors, or runs telephone or face-to-face interviews.";
+    main.querySelectorAll('input[data-field="times"]').forEach((el) => {
+      setLimit(el, p + byId(TIMES, el.value).pts <= BUDGET_POINTS, pointMsg);
+      if (!matters && !byId(TIMES, el.value).fixed) {
+        el.disabled = true;
+        el.closest(".option").classList.add("is-disabled");
+        const lim = el.closest(".option").querySelector(".limit"); if (lim) lim.hidden = true;
+      }
+    });
+    const summary = document.getElementById("accessSummary");
+    if (summary) {
+      const met = needsMet().length;
+      summary.textContent = met + " of " + NEEDS.length + " access needs met";
+      NEEDS.forEach((n) => {
+        const st = main.querySelector('[data-need-status="' + n.id + '"]'); if (!st) return;
+        const r = needStatus(n);
+        st.className = "need-status " + (r.met ? "met" : "unmet");
+        st.textContent = r.met ? "Met"
+          : (!r.inviteOk && !r.respondOk ? "Not met: invitation and response" : (!r.inviteOk ? "Not met: invitation" : "Not met: response"));
+        const iv = main.querySelector('[data-need-invite="' + n.id + '"]');
+        if (iv) {
+          iv.textContent = r.inviteOk ? "Reaches them through: " + r.via.join("; ") : "Doesn’t reach them";
+          iv.classList.toggle("cant", !r.inviteOk);
+        }
+      });
+    }
+    main.querySelectorAll('input[data-field="addons"]').forEach((el) => {
+      setLimit(el, p + byId(ADDONS, el.value).pts <= BUDGET_POINTS, pointMsg);
+    });
+    main.querySelectorAll('input[data-field="questions"]').forEach((el) => {
+      const q = byId(QUESTIONS, el.value);
+      let extra = q.mins;
+      if (q.parent && !state.questions.includes(q.parent)) extra += byId(QUESTIONS, q.parent).mins;
+      setLimit(el, m + extra <= BUDGET_MINUTES, minuteMsg);
+    });
+    main.querySelectorAll('input[data-field="about"]').forEach((el) => {
+      const cur = byId(ABOUT, state.about); const o = byId(ABOUT, el.value);
+      setLimit(el, m - (cur ? cur.mins : 0) + o.mins <= BUDGET_MINUTES, minuteMsg);
+    });
+    renderMeters();
+  }
+
+  function refreshPersonas() {
+    personaPair().forEach((pid) => {
+      const sec = document.querySelector('[data-persona="' + pid + '"]'); if (!sec) return;
+      const r = dropOut(pid);
+      sec.querySelectorAll(".test-step").forEach((row) => {
+        const i = parseInt(row.dataset.stepIndex, 10);
+        const off = r.status === "out" && i > r.index;
+        row.classList.toggle("is-off", off);
+        row.querySelectorAll("input").forEach((inp) => { inp.disabled = off; });
+      });
+      const st = sec.querySelector("[data-status]");
+      st.className = "status " + r.status;
+      if (r.status === "out") st.textContent = PERSONAS[pid].name.split(",")[0] + " drops out at step " + (r.index + 1) + ": " + FOUR_STEPS[r.index].name + ".";
+      else if (r.status === "in") st.textContent = PERSONAS[pid].name.split(",")[0] + " stays in your survey.";
+      else st.textContent = "Work through the steps above.";
+    });
+  }
+
+  function refreshReview() {
+    const items = reviewItems();
+    const done = items.filter((it) => (state.review[it.id] || {}).rating).length;
+    const el = document.getElementById("reviewCount");
+    if (el) el.textContent = done + " of " + items.length + " items reviewed";
+  }
+
+  /* ========================================================================
+     Main render and navigation
+     ======================================================================== */
+  function renderNav() {
+    const ol = document.getElementById("stepnav");
+    ol.innerHTML = STEPS.map((s, i) =>
+      '<li><button type="button" data-goto-index="' + i + '"' + (i === state.step ? ' aria-current="step"' : "") +
+      (state.visited.includes(i) && i !== state.step ? ' class="done"' : "") + ">" + esc(s.title) + "</button></li>"
+    ).join("");
+    const cur = ol.querySelector('[aria-current="step"]');
+    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  function renderPager() {
+    const i = state.step;
+    let html = '<div class="pager">';
+    html += i > 0 ? '<button class="btn secondary" type="button" data-goto-index="' + (i - 1) + '">Back</button>' : '<span class="spacer"></span>';
+    if (STEPS[i].id === "preview" && !state.locked) {
+      html += '<button class="btn" type="button" data-action="lock"' + (missingForLock().length ? " disabled" : "") + ">Lock design and continue</button>";
+    } else if (i < STEPS.length - 1) {
+      html += '<button class="btn" type="button" data-goto-index="' + (i + 1) + '">Next: ' + esc(STEPS[i + 1].title) + "</button>";
+    }
+    html += "</div>";
+    return html;
+  }
+
+  function render(focus) {
+    const main = document.getElementById("main");
+    main.innerHTML = STEPS[state.step].render() + renderPager();
+    renderNav();
+    refreshChoices();
+    refreshPersonas();
+    refreshPersonaPicker();
+    refreshReview();
+    if (focus) {
+      const h = main.querySelector("h1");
+      if (h) h.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }
+
+  function go(index) {
+    if (index < 0 || index >= STEPS.length) return;
+    state.step = index;
+    if (!state.visited.includes(index)) state.visited.push(index);
+    save();
+    render(true);
+  }
+
+  /* ========================================================================
+     Events
+     ======================================================================== */
+  function toggleInList(list, id, on) {
+    const i = list.indexOf(id);
+    if (on && i === -1) list.push(id);
+    if (!on && i !== -1) list.splice(i, 1);
+  }
+
+  const main = document.getElementById("main");
+
+  /* Fieldwork times only matter for station sampling, telephone or face to face. */
+  function clearTimesIfNotNeeded() {
+    if (timingMatters()) return;
+    const extras = state.times.filter((id) => !byId(TIMES, id).fixed);
+    if (!extras.length) return;
+    const refund = extras.reduce((s, id) => s + byId(TIMES, id).pts, 0);
+    state.times = state.times.filter((id) => byId(TIMES, id).fixed);
+    main.querySelectorAll('input[data-field="times"]').forEach((x) => { if (!byId(TIMES, x.value).fixed) x.checked = false; });
+    toast("Fieldwork times removed and " + pointsLabel(refund).toLowerCase() + " returned: your design doesn’t need them");
+  }
+
+  main.addEventListener("change", (e) => {
+    const el = e.target, f = el.dataset.field;
+    if (!f) return;
+    if (state.locked && ["invite", "routes", "formats", "adjust", "times", "addons", "questions", "about"].includes(f)) return;
+    switch (f) {
+      case "invite": {
+        if (el.checked && HOUSEHOLD.includes(el.value)) {
+          const other = state.invites.find((id) => HOUSEHOLD.includes(id) && id !== el.value);
+          if (other) {
+            toggleInList(state.invites, other, false);
+            const oEl = main.querySelector('input[data-field="invite"][value="' + other + '"]');
+            if (oEl) oEl.checked = false;
+            toast("You can only choose one household sample, so we’ve swapped it. Your letter routes are kept.");
+          }
+        }
+        toggleInList(state.invites, el.value, el.checked);
+        if (pruneRoutes()) toast("Extra invitation routes removed: they belonged to a technique you’ve removed");
+        redrawRoutes();
+        clearTimesIfNotNeeded();
+        const box = document.getElementById("accessNeeds");
+        if (box) box.innerHTML = accessNeedsHtml();
+        break;
+      }
+      case "formats": {
+        toggleInList(state.formats, el.value, el.checked);
+        if (!el.checked) {
+          const dropped = state.adjustments.filter((k) => k.startsWith(el.value + ":"));
+          if (dropped.length) {
+            state.adjustments = state.adjustments.filter((k) => !k.startsWith(el.value + ":"));
+            toast("Access adjustments for " + byId(FORMATS, el.value).short.toLowerCase() + " removed");
+          }
+        }
+        clearTimesIfNotNeeded();
+        const box = document.getElementById("accessNeeds");
+        if (box) box.innerHTML = accessNeedsHtml();
+        break;
+      }
+      case "adjust": toggleInList(state.adjustments, el.value, el.checked); break;
+      case "routes": toggleInList(state.routes, el.value, el.checked); clearTimesIfNotNeeded(); break;
+      case "times": toggleInList(state.times, el.value, el.checked); break;
+      case "addons": toggleInList(state.addons, el.value, el.checked); break;
+      case "questions": {
+        const q = byId(QUESTIONS, el.value);
+        toggleInList(state.questions, q.id, el.checked);
+        if (el.checked && q.parent) {
+          toggleInList(state.questions, q.parent, true);
+          const pEl = main.querySelector('input[data-field="questions"][value="' + q.parent + '"]');
+          if (pEl) pEl.checked = true;
+        }
+        if (!el.checked) {
+          QUESTIONS.filter((c) => c.parent === q.id).forEach((c) => {
+            toggleInList(state.questions, c.id, false);
+            const cEl = main.querySelector('input[data-field="questions"][value="' + c.id + '"]');
+            if (cEl) cEl.checked = false;
+          });
+        }
+        break;
+      }
+      case "about": state.about = el.value; break;
+      case "pstep": {
+        const d = personaData(el.dataset.p);
+        d.steps[el.dataset.k] = el.value;
+        /* A "no" ends the test, so clear any answers after it. */
+        const idx = FOUR_STEPS.findIndex((s) => s.k === el.dataset.k);
+        if (el.value === "no") {
+          FOUR_STEPS.slice(idx + 1).forEach((s) => {
+            delete d.steps[s.k];
+            main.querySelectorAll('input[name="ps-' + el.dataset.p + "-" + s.k + '"]').forEach((r) => { r.checked = false; });
+          });
+        }
+        break;
+      }
+      case "personaPick": {
+        if (el.checked && personaPair().length >= 2) { el.checked = false; return; }
+        toggleInList(state.personaChoice, el.value, el.checked);
+        const box = document.getElementById("personaCards");
+        if (box) box.innerHTML = personaCardsHtml();
+        break;
+      }
+      case "rating": {
+        const r = state.review[el.dataset.item] || (state.review[el.dataset.item] = {});
+        r.rating = el.value;
+        const box = el.closest(".review-item").querySelector(".change-box");
+        box.hidden = el.value !== "change";
+        break;
+      }
+      default: return;
+    }
+    save();
+    refreshChoices();
+    refreshPersonas();
+    refreshPersonaPicker();
+    refreshReview();
+  });
+
+  main.addEventListener("input", (e) => {
+    const el = e.target, f = el.dataset.field;
+    if (!f) return;
+    switch (f) {
+      case "strengths": if (!state.locked) state.strengths = el.value; break;
+      case "weaknesses": if (!state.locked) state.weaknesses = el.value; break;
+      case "expected": if (!state.locked) state.expected = el.value; break;
+      case "change": { const r = state.review[el.dataset.item] || (state.review[el.dataset.item] = {}); r.change = el.value; break; }
+      default: return;
+    }
+    save();
+  });
+
+  /* Confirmation built into the page, so it works inside embedded previews too. */
+  function askConfirm(opts) {
+    document.querySelectorAll(".confirm-backdrop").forEach((x) => x.remove());
+    const back = document.createElement("div");
+    back.className = "confirm-backdrop";
+    back.innerHTML =
+      '<div class="confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmBody">' +
+      '<h2 id="confirmTitle"></h2><p id="confirmBody"></p>' +
+      '<div class="btn-row"><button class="btn secondary" type="button" data-confirm="no">Cancel</button>' +
+      '<button class="btn" type="button" data-confirm="yes"></button></div></div>';
+    back.querySelector("#confirmTitle").textContent = opts.title;
+    back.querySelector("#confirmBody").textContent = opts.body;
+    back.querySelector('[data-confirm="yes"]').textContent = opts.yes;
+    const returnFocus = document.activeElement;
+    const close = () => {
+      back.remove();
+      document.removeEventListener("keydown", onKey, true);
+      if (returnFocus && document.contains(returnFocus)) returnFocus.focus();
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); close(); }
+      if (e.key === "Tab") {
+        const btns = Array.from(back.querySelectorAll("button"));
+        const i = btns.indexOf(document.activeElement);
+        e.preventDefault();
+        btns[(i + (e.shiftKey ? btns.length - 1 : 1)) % btns.length].focus();
+      }
+    };
+    back.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-confirm]");
+      if (e.target === back || (b && b.dataset.confirm === "no")) { close(); return; }
+      if (b && b.dataset.confirm === "yes") { close(); opts.onYes(); }
+    });
+    document.addEventListener("keydown", onKey, true);
+    document.body.appendChild(back);
+    back.querySelector('[data-confirm="yes"]').focus();
+  }
+
+  function askPassword(onSuccess) {
+    document.querySelectorAll(".confirm-backdrop").forEach((x) => x.remove());
+    const back = document.createElement("div");
+    back.className = "confirm-backdrop";
+    back.innerHTML =
+      '<div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="pwTitle">' +
+      '<h2 id="pwTitle">Unlock tutor mode</h2>' +
+      '<label class="field" for="pwInput">Tutor password</label>' +
+      '<input type="password" id="pwInput" autocomplete="off">' +
+      '<p class="confirm-error" id="pwError" role="alert" hidden>That password isn’t right. Try again.</p>' +
+      '<div class="btn-row"><button class="btn secondary" type="button" data-pw="cancel">Cancel</button>' +
+      '<button class="btn" type="button" data-pw="unlock">Unlock</button></div></div>';
+    const returnFocus = document.activeElement;
+    const close = () => {
+      back.remove();
+      document.removeEventListener("keydown", onKey, true);
+      if (returnFocus && document.contains(returnFocus)) returnFocus.focus();
+    };
+    /* No <form> here: sandboxed previews block form submission. */
+    const tryUnlock = () => {
+      const input = back.querySelector("#pwInput");
+      if (sha256hex(input.value.trim()) === TUTOR_HASH) { close(); onSuccess(); }
+      else { back.querySelector("#pwError").hidden = false; input.select(); }
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); close(); }
+      if (e.key === "Enter" && e.target && e.target.id === "pwInput") { e.preventDefault(); tryUnlock(); }
+    };
+    back.addEventListener("click", (e) => {
+      if (e.target === back || e.target.closest('[data-pw="cancel"]')) { close(); return; }
+      if (e.target.closest('[data-pw="unlock"]')) tryUnlock();
+    });
+    document.addEventListener("keydown", onKey, true);
+    document.body.appendChild(back);
+    back.querySelector("#pwInput").focus();
+  }
+
+  function toast(msg) {
+    document.querySelectorAll(".toast").forEach((x) => x.remove());
+    const t = document.createElement("div");
+    t.className = "toast"; t.setAttribute("role", "status"); t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3500);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(() => toast("Summary copied"), () => fallbackCopy(text));
+    }
+    fallbackCopy(text);
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    ta.remove();
+    toast(ok ? "Summary copied" : "Copy didn’t work. Use Download summary instead.");
+  }
+  function downloadText(text) {
+    const name = "who-gets-counted-summary.txt";
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  document.addEventListener("click", (e) => {
+    const g = e.target.closest("[data-goto-index]");
+    if (g) { go(parseInt(g.dataset.gotoIndex, 10)); return; }
+    const gid = e.target.closest("[data-goto]");
+    if (gid) { go(stepIndex(gid.dataset.goto)); return; }
+    const a = e.target.closest("[data-action]");
+    if (!a) return;
+    switch (a.dataset.action) {
+      case "lock":
+        if (missingForLock().length) return;
+        askConfirm({
+          title: "Lock your design?",
+          body: "You won’t be able to change it after this. Next, you’ll test it against two local residents.",
+          yes: "Lock design",
+          onYes: () => { state.locked = true; save(); go(stepIndex("personas")); }
+        });
+        break;
+      case "unlock":
+        askConfirm({
+          title: "Unlock this design?",
+          body: "The group will be able to change its choices again.",
+          yes: "Unlock design",
+          onYes: () => { state.locked = false; save(); render(false); }
+        });
+        break;
+      case "copy": copyText(summaryText()); break;
+      case "download": downloadText(summaryText()); break;
+      case "print": window.print(); break;
+      case "tutor-unlock":
+        askPassword(() => { tutorUnlocked = true; showAnswers = false; render(false); toast("Tutor mode on"); });
+        break;
+      case "tutor-lock":
+        tutorUnlocked = false; showAnswers = false; render(false);
+        break;
+      case "toggle-answers": {
+        showAnswers = !showAnswers;
+        main.querySelectorAll(".tutor-answer").forEach((x) => { x.hidden = !showAnswers; });
+        a.textContent = showAnswers ? "Hide suggested answers" : "Show suggested answers";
+        a.setAttribute("aria-pressed", String(showAnswers));
+        break;
+      }
+      case "why": {
+        const panel = document.getElementById(a.getAttribute("aria-controls"));
+        const open = panel.hidden;
+        panel.hidden = !open;
+        a.setAttribute("aria-expanded", String(open));
+        a.textContent = open ? "Hide why" : "Why?";
+        break;
+      }
+    }
+  });
+
+  /* Reset clears every answer and the saved progress in this browser. */
+  document.getElementById("resetAll").addEventListener("click", () => {
+    askConfirm({
+      title: "Reset all answers?",
+      body: "This clears every answer your group has entered in this browser and takes you back to the start.",
+      yes: "Reset all answers",
+      onYes: () => {
+        try { window.localStorage.removeItem(KEY); } catch (e) { /* storage unavailable */ }
+        state = freshState();
+        tutorUnlocked = false; showAnswers = false;
+        render(true);
+        toast("All answers cleared");
+      }
+    });
+  });
+
+  /* ========================================================================
+     Start
+     ======================================================================== */
+  try { window.localStorage.setItem(KEY + "-test", "1"); window.localStorage.removeItem(KEY + "-test"); }
+  catch (e) { storageOk = false; }
+  showStorageNotice();
+  if (state.step < 0 || state.step >= STEPS.length) state.step = 0;
+  render(false);
+})();
+</script>
+</body>
+</html>
